@@ -16,4 +16,8 @@ gated 消息精确匹配的 hardcoded-zh-*.json 复制自开源项目：
 extra-zh-CN.json 是本项目为 Claude 5.x 新增 gated 消息补充的
 英文→中文覆盖表，同样以 MIT 协议发布。
 
+frontend-extra-zh-*.json 是本项目为上游词典尚未覆盖的前端新键
+补充的 id→中文覆盖表（与上游词典分离，dict sync 不会覆盖），
+同样以 MIT 协议发布。
+
 本仓库其余代码为原创，同样以 MIT 协议发布。

@@ -552,7 +552,8 @@ export async function install(opts: InstallOptions): Promise<void> {
   const backup = makeBackup(inst);
 
   // 构造 ion-dist upserts：先全部准备并通过锚点检查，再动包（未动包前的失败 = 零影响）
-  const frontendDictRaw = loadDict(`frontend-${lang}.json`);
+  // 人工补充的前端词条按 id 覆盖；与上游词典分开存放，dict sync 不会冲掉
+  const frontendDictRaw = applyDictOverlay(loadDict(`frontend-${lang}.json`), `frontend-extra-${lang}.json`);
   const upserts: Upsert[] = [
     { vpath: `i18n/dynamic/${lang}.json`, data: loadDict(`dynamic-${lang}.json`) },
     { vpath: `i18n/statsig/${lang}.json`, data: loadDict(`statsig-${lang}.json`) },

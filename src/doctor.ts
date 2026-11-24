@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getFileNode, listFiles, parseAsar, readEmbeddedHeaderHash, readFileNode, sha256hex } from './asar.ts';
-import { detectInstall, existingConfigLibraries, existingConfigPaths, type ClaudeInstall } from './detect.ts';
+import { detectInstall, existingConfigLibraries, existingConfigPaths, toolDataDir, type ClaudeInstall } from './detect.ts';
 import { findExeMarkers } from './exeinteg.ts';
 import { getUpdatePolicyState } from './policy.ts';
 import { backupDirFor, loadState } from './state.ts';
@@ -126,6 +126,16 @@ export function doctor(lang = 'zh-CN'): DoctorReport {
     add('info', `备份: ${state.backups.map((b) => `v${b.version}(${b.dir})`).join(', ') || '无'}`);
   } else {
     add('info', '本工具无安装记录（未打过补丁或由其他工具管理）');
+  }
+
+  // Autopilot 任务脚本路径：仓库移动后计划任务会静默失败，需要主动提醒
+  const vbs = path.join(toolDataDir(), 'autopilot.vbs');
+  if (fileExists(vbs)) {
+    const m = /"([A-Za-z]:\\[^"]+?src\\cli\.ts)"/.exec(fs.readFileSync(vbs, 'utf8'));
+    if (!m) add('warn', 'Autopilot 启动脚本格式异常，建议运行 cdzh autopilot install --elevate 重新注册');
+    else if (!fileExists(m[1]!)) {
+      add('warn', `Autopilot 指向已不存在的脚本: ${m[1]}（仓库移动过？运行 cdzh autopilot install --elevate 重新注册）`);
+    } else add('ok', `Autopilot 启动脚本: ${m[1]}`);
   }
 
   // 备份有效性

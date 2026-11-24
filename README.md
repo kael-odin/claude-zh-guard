@@ -4,7 +4,7 @@
 
 **打不坏的 Claude Desktop 汉化管理器**——给微软商店版 Claude Desktop 装上简繁中文界面，并用备份、守护和自动回滚降低官方更新带来的风险。
 
-![platform](https://img.shields.io/badge/platform-Windows_10+-00599C) ![runtime](https://img.shields.io/badge/Node.js-%E2%89%A522.7-339933) ![license](https://img.shields.io/badge/license-MIT-green) ![claude](https://img.shields.io/badge/Claude_Desktop-4.29%E2%80%936.28899 tested-D97757) ![coverage](https://img.shields.io/badge/%E8%AF%8D%E5%85%B8%E8%A6%86%E7%9B%96-80.5%25-6FBF73)
+![platform](https://img.shields.io/badge/platform-Windows_10+-00599C) ![runtime](https://img.shields.io/badge/Node.js-%E2%89%A522.7-339933) ![license](https://img.shields.io/badge/license-MIT-green) ![claude](https://img.shields.io/badge/Claude_Desktop-4.29%E2%80%936.28899.6 tested-D97757) ![coverage](https://img.shields.io/badge/%E8%AF%8D%E5%85%B8%E8%A6%86%E7%9B%96-100%25-6FBF73)
 
 ## 为什么会有这个项目
 
@@ -34,7 +34,7 @@ node src\cli.ts update    :: 恢复纯净 → 放行官方更新 → 自动重�
   <img src="./assets/readme/workflow.svg" width="100%" alt="cdzh update 四阶段：恢复纯净 → 放行官方更新 → 重打补丁 → 体检全绿，失败自动回滚">
 </p>
 
-日常还有三道保险：`doctor` 一键体检；`repair` 损坏自愈；`autopilot` 自动处理官方更新（`autopilot install --elevate` 注册，`autopilot status` 查看，日志在 `%LOCALAPPDATA%\claude-zh-guard\autopilot.log`）。
+日常还有三道保险：`doctor` 一键体检（含 autopilot 任务路径检查，仓库搬过家会提醒重新注册）；`repair` 损坏自愈；`autopilot` 自动处理官方更新（`autopilot install --elevate` 注册，`autopilot status` 查看，日志在 `%LOCALAPPDATA%\claude-zh-guard\autopilot.log`）。
 
 ## 和原方案比，强在哪
 
@@ -84,7 +84,7 @@ Claude 前端有正规的 i18n 系统：运行时加载 `/i18n/<语言>.json`，
 
 ## 词典与致谢
 
-界面词典来自 [javaht/claude-desktop-zh-cn](https://github.com/javaht/claude-desktop-zh-cn)（MIT），简繁繁体（zh-CN/TW/HK）三套齐备，见 [NOTICE](NOTICE)。`dict sync` 会浅克隆并同步上游最新词典，`dict check` 查看三套词库（前端 / dynamic / 主进程）对当前版本的覆盖率（6.28899 实测：前端 80.5%、dynamic 100%、主进程 100%）。上游未覆盖的 gated 消息由 `hardcoded-zh-*.json` 精确英文匹配 + `extra-zh-CN.json` 人工补充兜底，6.28899 实测本地化 5.2 万处（52,046 处） `defaultMessage`；ICU 占位符不一致或同一英文存在多种译法时跳过，避免运行时报错或误译。主进程缺失词条由 `desktop-extra-zh-CN.json` 补齐。
+界面词典来自 [javaht/claude-desktop-zh-cn](https://github.com/javaht/claude-desktop-zh-cn)（MIT），简繁繁体（zh-CN/TW/HK）三套齐备，见 [NOTICE](NOTICE)。`dict sync` 会浅克隆并同步上游最新词典，`dict check` 查看三套词库（前端 / dynamic / 主进程）对当前版本的覆盖率（6.28899.6 实测：前端 100%、dynamic 100%、主进程 100%）。上游未覆盖的 gated 消息由 `hardcoded-zh-*.json` 精确英文匹配 + `extra-zh-CN.json` 人工补充兜底，6.28899.6 实测本地化 5.9 万处（59,312 处） `defaultMessage`；ICU 占位符不一致或同一英文存在多种译法时跳过，避免运行时报错或误译。主进程缺失词条由 `desktop-extra-zh-CN.json` 补齐，前端个别新键由 `frontend-extra-zh-CN.json` 按 id 补齐（与上游词典分离，`dict sync` 不会覆盖）。
 
 ## 官方更新后打不开
 

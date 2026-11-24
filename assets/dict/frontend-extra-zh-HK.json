@@ -1,0 +1,4 @@
+{
+  "J5MyIE7Qp5": "工作階段不會使用你為 {name} 設定的值。",
+  "okFGaP/EGD": "部分工作階段未列出。如要恢復其中一個，請在主機上的此資料夾中執行 <code>claude --resume</code>。"
+}

@@ -3,33 +3,40 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { detectInstall } from '../src/detect.ts';
 import { getFileNode, listFiles, parseAsar, readFile, readFileNode } from '../src/asar.ts';
+import { loadState } from '../src/state.ts';
 
 const inst = detectInstall()!;
-const pa = parseAsar(inst.ionDistPath);
+const state = loadState();
+const backup = state?.backups?.find((b) => b.version === inst.version);
+const pristine = backup ? path.join(backup.dir, 'ion-dist.asar') : undefined;
+const source = process.env.CDZH_SOURCE_ION ?? (pristine && fs.existsSync(pristine) ? pristine : inst.ionDistPath);
+const pa = parseAsar(source);
 const en = JSON.parse(readFile(pa, 'i18n/en-US.json').toString('utf8')) as Record<string, string>;
 const dict = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'assets/dict/frontend-zh-CN.json'), 'utf8')) as Record<string, string>;
+const extraPath = path.join(process.cwd(), 'assets/dict/frontend-extra-zh-CN.json');
+if (fs.existsSync(extraPath)) {
+  Object.assign(dict, JSON.parse(fs.readFileSync(extraPath, 'utf8')) as Record<string, string>);
+}
 
-// 从 JS 中提取 id -> defaultMessage
+// 从 JS 中提取 id -> defaultMessage（只认同一对象内相邻的两种书写顺序）
 const idToMsg = new Map<string, { msg: string; file: string }>();
+const put = (id: string, raw: string, file: string) => {
+  if (idToMsg.has(id)) return;
+  let msg = raw;
+  try {
+    msg = JSON.parse(`"${raw}"`) as string;
+  } catch {
+    /* 保留原串 */
+  }
+  idToMsg.set(id, { msg, file });
+};
 const jsFiles = listFiles(pa.tree).filter((f) => f.startsWith('assets/') && f.endsWith('.js'));
 for (const f of jsFiles) {
   const n = getFileNode(pa, f)!;
   if (n.size > 25 * 1024 * 1024) continue;
   const t = readFileNode(pa, n).toString('utf8');
-  const re = /defaultMessage:"((?:[^"\\]|\\.)*)"/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(t))) {
-    const window = t.slice(Math.max(0, m.index - 400), m.index + 400);
-    const idm = /id:"([^"]+)"/.exec(window);
-    if (!idm) continue;
-    let msg = m[1]!;
-    try {
-      msg = JSON.parse(`"${msg}"`);
-    } catch {
-      /* 保留原串 */
-    }
-    if (!idToMsg.has(idm[1]!)) idToMsg.set(idm[1]!, { msg, file: f });
-  }
+  for (const mm of t.matchAll(/defaultMessage:"((?:[^"\\]|\\.)*)",id:"([^"]+)"/g)) put(mm[2]!, mm[1]!, f);
+  for (const mm of t.matchAll(/id:"([^"]+)",defaultMessage:"((?:[^"\\]|\\.)*)"/g)) put(mm[1]!, mm[2]!, f);
 }
 
 const missing = Object.keys(en).filter((k) => dict[k] === undefined);
@@ -40,6 +47,7 @@ const withMsg = missing.map((id) => ({
 }));
 withMsg.sort((a, b) => a.msg.length - b.msg.length);
 
+console.log('source', source);
 console.log('en keys', Object.keys(en).length, 'dict keys', Object.keys(dict).length, 'missing', missing.length);
 console.log('missing with JS literal', withMsg.filter((x) => x.file).length);
 console.log('\n===== 100 shortest missing messages =====');

@@ -1,0 +1,4 @@
+{
+  "J5MyIE7Qp5": "会话不会使用你为 {name} 设置的值。",
+  "okFGaP/EGD": "部分会话未列出。要恢复其中一个，请在主机上的此文件夹中运行 <code>claude --resume</code>。"
+}

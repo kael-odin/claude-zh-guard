@@ -30,6 +30,13 @@ export function dictCheck(lang: string): void {
     if (!fileExists(p)) throw new Error(`词典缺失: ${p}`);
     return JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, string>;
   };
+  /** 前端词库 + 人工补充（按 id 覆盖，与 dict sync 的上游文件分离）。 */
+  const loadFrontendDict = (lang: string): Record<string, string> => {
+    const base = load(`frontend-${lang}.json`);
+    const p = path.join(dictDir(), `frontend-extra-${lang}.json`);
+    if (!fileExists(p)) return base;
+    return { ...base, ...(JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, string>) };
+  };
   const report = (label: string, enData: Buffer | undefined, dict: Record<string, string>) => {
     if (!enData) {
       info(`${label}: 当前版本无对应官方词库，跳过`);
@@ -58,7 +65,7 @@ export function dictCheck(lang: string): void {
   } catch {
     throw new Error('asar 内无 i18n/en-US.json（结构异常）');
   }
-  report('前端词库', frontendEn, load(`frontend-${lang}.json`));
+  report('前端词库', frontendEn, loadFrontendDict(lang));
   try {
     report('dynamic 词库', readFile(pa, 'i18n/dynamic/en-US.json'), load(`dynamic-${lang}.json`));
   } catch {
