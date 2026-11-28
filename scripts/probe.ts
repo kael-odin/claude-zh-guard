@@ -2,8 +2,9 @@
 // 用法: node scripts/probe.ts [resourcesDir]
 import fs from 'node:fs';
 import { parseAsar, headerPickleHash, sha256hex, getFileNode } from '../src/asar.ts';
+import { detectInstall } from '../src/detect.ts';
 
-const resDir = process.argv[2] ?? 'C:/Program Files/WindowsApps/Claude_4.29.0.0_x64__pzs8sxrjxfjjc/app/resources';
+const resDir = process.argv[2] ?? detectInstall()?.resourcesDir ?? 'C:/Program Files/WindowsApps/Claude_4.29.0.0_x64__pzs8sxrjxfjjc/app/resources';
 const exePath = `${resDir}/../Claude.exe`;
 
 function findMarkers(exe: string): Array<{ asar: string; hash: string; offset: number }> {

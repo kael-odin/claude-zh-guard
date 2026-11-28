@@ -15,11 +15,23 @@ export interface AutopilotOptions {
   quiet?: boolean;
 }
 
+const MAX_LOG_BYTES = 512 * 1024;
+
 function autopilotLog(line: string): void {
   try {
     const dir = toolDataDir();
     fs.mkdirSync(dir, { recursive: true });
-    fs.appendFileSync(path.join(dir, 'autopilot.log'), `[${new Date().toISOString()}] ${line}\r\n`, 'utf8');
+    const logPath = path.join(dir, 'autopilot.log');
+    try {
+      const st = fs.statSync(logPath);
+      if (st.size > MAX_LOG_BYTES) {
+        const tail = fs.readFileSync(logPath).subarray(st.size - (MAX_LOG_BYTES >> 1));
+        fs.writeFileSync(logPath, tail);
+      }
+    } catch {
+      /* 文件尚不存在 */
+    }
+    fs.appendFileSync(logPath, `[${new Date().toISOString()}] ${line}\r\n`, 'utf8');
   } catch {
     /* 日志失败不影响主流程 */
   }

@@ -100,7 +100,7 @@ export function detectInstall(): ClaudeInstall {
 
   if (candidates.length === 0) return undefined as unknown as ClaudeInstall;
   // 取版本最高者
-  candidates.sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }));
+  candidates.sort((a, b) => compareVersions(b.version, a.version));
   return candidates[0]!;
 }
 
@@ -124,7 +124,7 @@ export function detectAllMsixInstalls(): ClaudeInstall[] {
       aumid: `${pkg.family}!Claude`,
     });
   }
-  out.sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }));
+  out.sort((a, b) => compareVersions(b.version, a.version));
   return out;
 }
 
