@@ -16,6 +16,69 @@ export interface DoctorReport {
   healthy: boolean;
 }
 
+/** 读文件尾部若干字节（日志可能很大）。 */
+function tailText(p: string, bytes: number): string {
+  const fd = fs.openSync(p, 'r');
+  try {
+    const st = fs.fstatSync(fd);
+    const len = Math.min(st.size, bytes);
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, Math.max(0, st.size - len));
+    return buf.toString('utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/**
+ * 从 Claude 主日志提取官方更新器状态：最近一次检查失败（403/超时）会让应用永远不更新，
+ * 但补丁、哈希、备份全部正常，只体检本工具的 doctor 看不出问题。
+ */
+function readUpdaterStatus():
+  | { at: string; error?: string; pendingRelease?: string; lastCheckAt?: string }
+  | undefined {
+  const cands = (process.env.LOCALAPPDATA ?? '')
+    ? [
+        path.join(process.env.LOCALAPPDATA!, 'Claude-3p', 'logs', 'main.log'),
+        path.join(process.env.LOCALAPPDATA!, 'Claude', 'logs', 'main.log'),
+      ]
+    : [];
+  const logPath = cands.find((p) => fileExists(p));
+  if (!logPath) return undefined;
+  let text: string;
+  try {
+    text = tailText(logPath, 512 * 1024);
+  } catch {
+    return undefined;
+  }
+  const lines = text.split(/\r?\n/).filter((l) => l.includes('[updater]'));
+  if (lines.length === 0) return undefined;
+  const stamp = (l: string): string => (/(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/.exec(l) ?? []).slice(1).join(' ');
+  let lastCheck: { at: string; idx: number } | undefined;
+  const errors: Array<{ at: string; msg: string; idx: number }> = [];
+  let pending: { at: string; name: string; idx: number } | undefined;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]!;
+    if (l.includes('[updater] Checking for updates')) lastCheck = { at: stamp(l), idx: i };
+    const em = /\[updater\] Auto-update error: ([^\n]+)/.exec(l);
+    if (em) errors.push({ at: stamp(l), msg: em[1]!.trim(), idx: i });
+    const dm = /\[updater\] Update downloaded and ready to install \{ releaseName: '([^']+)' \}/.exec(l);
+    if (dm) pending = { at: stamp(l), name: dm[1]!, idx: i };
+  }
+  // 只报告“最近一次检查之后”的错误/下载；更早的已被后续检查覆盖
+  const afterCheck = (idx: number) => !lastCheck || idx > lastCheck.idx;
+  const after = errors.filter((e) => afterCheck(e.idx));
+  // 同一次失败会紧跟一条 "Invalid update or MSIX URL" 泛化错误，优先报根因（net::* / HTTP 状态码）
+  const error = after.find((e) => /net::|Unexpected response status|ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN|CERT/.test(e.msg)) ?? after[0];
+  const pendingRelease = pending && afterCheck(pending.idx) ? pending.name : undefined;
+  return {
+    at: error?.at ?? pending?.at ?? '',
+    ...(error ? { error: error.msg.slice(0, 120) } : {}),
+    ...(pendingRelease ? { pendingRelease } : {}),
+    ...(lastCheck ? { lastCheckAt: lastCheck.at } : {}),
+  };
+}
+
 export function doctor(lang = 'zh-CN'): DoctorReport {
   const lines: DoctorReport['lines'] = [];
   const add = (level: DoctorReport['lines'][number]['level'], text: string) => {
@@ -179,6 +242,20 @@ export function doctor(lang = 'zh-CN'): DoctorReport {
   // 更新策略
   const pol = getUpdatePolicyState();
   add('info', `更新策略: 注册表 disableAutoUpdates=${pol.registry ?? '(未设置)'}${pol.libraries.map((l) => `, configLibrary=${String(l.disableAutoUpdates)}`).join('')}`);
+
+  // 官方更新器最近一次检查：更新源不可达（403/超时）时，doctor 以往仍全绿，这里显式报出来
+  const updater = readUpdaterStatus();
+  if (updater) {
+    if (updater.error) {
+      add('warn', `官方更新检查失败 (${updater.at}): ${updater.error} — 更新源可能不可达，Claude 无法自动更新`);
+    } else if (updater.pendingRelease) {
+      add('warn', `官方更新已下载待安装: ${updater.pendingRelease}（重启 Claude 后自动生效）`);
+    } else if (updater.lastCheckAt) {
+      add('ok', `官方更新检查正常 (最近一次 ${updater.lastCheckAt})`);
+    }
+  } else {
+    add('info', '未找到 Claude 更新器日志（不影响使用）');
+  }
 
   // 挂起的官方更新（近 48h AppX 部署事件）
   try {

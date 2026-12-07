@@ -4,7 +4,7 @@
 
 **打不坏的 Claude Desktop 汉化管理器**——给微软商店版 Claude Desktop 装上简繁中文界面，并用备份、守护和自动回滚降低官方更新带来的风险。
 
-![platform](https://img.shields.io/badge/platform-Windows_10+-00599C) ![runtime](https://img.shields.io/badge/Node.js-%E2%89%A522.7-339933) ![license](https://img.shields.io/badge/license-MIT-green) ![claude](https://img.shields.io/badge/Claude_Desktop-4.29%E2%80%936.28899.6 tested-D97757) ![coverage](https://img.shields.io/badge/%E8%AF%8D%E5%85%B8%E8%A6%86%E7%9B%96-100%25-6FBF73)
+![platform](https://img.shields.io/badge/platform-Windows_10+-00599C) ![runtime](https://img.shields.io/badge/Node.js-%E2%89%A522.7-339933) ![license](https://img.shields.io/badge/license-MIT-green) ![claude](https://img.shields.io/badge/Claude_Desktop-4.29%E2%80%9318.35363.2 tested-D97757) ![coverage](https://img.shields.io/badge/%E8%AF%8D%E5%85%B8%E8%A6%86%E7%9B%96-99.9%25-6FBF73)
 
 ## 为什么会有这个项目
 
@@ -73,10 +73,10 @@ launch                  MSIX 激活启动 Claude（启动前自检，损坏自�
 
 Claude 前端有正规的 i18n 系统：运行时加载 `/i18n/<语言>.json`，缺失键回退英文；Claude 4.23118 起主进程菜单还从 `app.asar` 内的 `resources/i18n` 读词库。补丁做六件事：
 
-1. 向 `ion-dist.asar` 追加 `i18n/zh-CN.json`（+ dynamic/statsig 覆盖层）
+1. 向 `ion-dist.asar` 追加 `i18n/zh-CN.json`（+ dynamic 覆盖层；statsig 覆盖层仅在官方提供该词库的版本生效）
 2. **把中文词库合并覆盖进 `i18n/en-US.json`**——官方 4.29+ 固定按 en-US 加载，且渲染进程约 1 秒后会把 locale 写回 en-US，只加 `zh-CN.json` 不会生效
 3. 在界面 JS 的语言白名单里插入 `"zh-CN"`，并补语言选择器的中文名称
-4. **本地化 gated 消息**：Claude 5.x 有一批只在 JS `defaultMessage` 里、不在本地词库中的消息；用现有词典与上游硬编码表做精确英文匹配，把兜底文案换成中文
+4. **本地化 gated 消息**：Claude 5.x 有一批只在 JS `defaultMessage` 里、不在本地词库中的消息；用现有词典与上游硬编码表做精确英文匹配，把兜底文案换成中文。18.x 新增的 `i18n/frame-shell/` 词库（Artifact 框架页，官方不含中文）没有对应中文 JSON，其文案同样由这一步覆盖
 5. 就地改写 `app.asar`（保留 6 个 unpacked 原生模块/exe 条目），把桌面词库合并进 `resources/i18n/en-US.json` 并补 `resources/i18n/zh-CN.json`，让原生菜单栏也显示中文
 6. 补全 per-file integrity 块（**实测 Claude 4.29+ 没有它启动即崩**），同步 `Claude.exe` 内嵌的 `ion-dist.asar` 与 `app.asar` 头部哈希
 
@@ -84,7 +84,7 @@ Claude 前端有正规的 i18n 系统：运行时加载 `/i18n/<语言>.json`，
 
 ## 词典与致谢
 
-界面词典来自 [javaht/claude-desktop-zh-cn](https://github.com/javaht/claude-desktop-zh-cn)（MIT），简繁繁体（zh-CN/TW/HK）三套齐备，见 [NOTICE](NOTICE)。`dict sync` 会浅克隆并同步上游最新词典，`dict check` 查看三套词库（前端 / dynamic / 主进程）对当前版本的覆盖率（6.28899.6 实测：前端 100%、dynamic 100%、主进程 100%）。上游未覆盖的 gated 消息由 `hardcoded-zh-*.json` 精确英文匹配 + `extra-zh-CN.json` 人工补充兜底，6.28899.6 实测本地化 5.9 万处（59,312 处） `defaultMessage`；ICU 占位符不一致或同一英文存在多种译法时跳过，避免运行时报错或误译。主进程缺失词条由 `desktop-extra-zh-CN.json` 补齐，前端个别新键由 `frontend-extra-zh-CN.json` 按 id 补齐（与上游词典分离，`dict sync` 不会覆盖）。
+界面词典来自 [javaht/claude-desktop-zh-cn](https://github.com/javaht/claude-desktop-zh-cn)（MIT），简繁繁体（zh-CN/TW/HK）三套齐备，见 [NOTICE](NOTICE)。`dict sync` 会浅克隆并同步上游最新词典，`dict check` 查看三套词库（前端 / dynamic / 主进程）对当前版本的覆盖率（18.35363.2 实测：前端 99.9%、dynamic 100%、主进程 100%；18.x 官方 `zh-Hans` 壳层词库本身已覆盖 1,889/1,897 键）。上游未覆盖的 gated 消息由 `hardcoded-zh-*.json` 精确英文匹配 + `extra-zh-CN.json` 人工补充兜底，18.35363.2 实测本地化 62,942 处 `defaultMessage`；ICU 占位符不一致或同一英文存在多种译法时跳过，避免运行时报错或误译。主进程缺失词条由 `desktop-extra-zh-CN.json` 补齐，前端新键由 `frontend-extra-zh-CN.json` 按 id 补齐（与上游词典分离，`dict sync` 不会覆盖；18.35363.2 新增 3,212 条，未覆盖的 32 条为模型名 / 按键名 / 纯占位符等设计上保留英文的条目）。
 
 ## 官方更新后打不开
 
@@ -100,6 +100,37 @@ Add-AppxPackage -Register "C:\Program Files\WindowsApps\Claude_<版本>_x64__pzs
 ```
 
 3. 新版注册后运行 `node src\cli.ts install --yes --elevate` 重打补丁。
+
+### 官方更新源不可达（403 / 超时）
+
+Claude 内置更新器会先请求 `https://api.anthropic.com/api/desktop/win32/x64/msix/update?...` 获取版本清单；该请求返回 403（常见于代理节点落在受限地区）或超时（代理切换/不可用）时，应用不会提示，只是永远不更新。`cdzh doctor` 会读取 Claude 主日志并给出「官方更新检查失败」警告。
+
+确认官方有新版后，可以绕过内置更新器直接安装官方 MSIX：
+
+1. 查询更新源（`device_id` 用任意 UUID 即可），取 `releases[].updateTo` 里的 `url` / `sha256` / `size`：
+
+```powershell
+curl -sS "https://api.anthropic.com/api/desktop/win32/x64/msix/update?device_id=00000000-0000-4000-8000-000000000000&version=<当前版本>&os_version=<系统版本>"
+```
+
+2. 下载 `.msix`，核对 sha256 与数字签名（发布者应为 `Anthropic, PBC`）：
+
+```powershell
+Get-AuthenticodeSignature .\Claude-<版本>.msix | Format-List Status, SignerCertificate
+```
+
+3. 退出 Claude 与 `CoworkVMService` 后原地安装（同发布者的 MSIX 升级不需要管理员）：
+
+```powershell
+Add-AppxPackage -Path .\Claude-<版本>.msix
+```
+
+4. 等待 2 分钟让 Autopilot 自动备份并重打补丁，或手动运行 `node src\cli.ts install --yes --elevate`。
+
+## 已知缺口
+
+- `i18n/frame-shell/`（Artifact 框架页）官方只随包提供 10 种语言、不含中文；该页文案由 JS `defaultMessage` 本地化兜底（18.35363.2 实测 1,817/2,280 条），未覆盖条目回退英文。
+- `frontend-extra-zh-TW.json` / `frontend-extra-zh-HK.json` 尚未同步本轮新增的 zh-CN 词条，繁体界面暂回退上游词典覆盖率。
 
 ## License
 

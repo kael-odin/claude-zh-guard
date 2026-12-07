@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { detectInstall, toolDataDir } from './detect.ts';
 import { getFileNode, parseAsar, readFile, readFileNode } from './asar.ts';
 import { loadState } from './state.ts';
-import { fileExists, info, ok, warn } from './util.ts';
+import { dirExists, fileExists, info, ok, warn } from './util.ts';
 
 const dictDir = () => path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'dict');
 
@@ -95,7 +95,9 @@ export function dictCheck(lang: string): void {
 /** 从 javaht/claude-desktop-zh-cn 同步最新词典（首次自动浅克隆到工具数据目录）。 */
 export function dictSync(): void {
   const repo = process.env.CDZH_UPSTREAM_DIR ?? path.join(toolDataDir(), 'upstream', 'claude-desktop-zh-cn');
-  if (!fileExists(path.join(repo, '.git'))) {
+  // .git 是目录（常规克隆）或文件（worktree / submodule）都算已克隆
+  const gitPath = path.join(repo, '.git');
+  if (!fileExists(gitPath) && !dirExists(gitPath)) {
     fs.mkdirSync(path.dirname(repo), { recursive: true });
     info(`首次同步，浅克隆上游词典仓库 → ${repo} ...`);
     execFileSync('git', ['clone', '--depth', '1', 'https://github.com/javaht/claude-desktop-zh-cn.git', repo], {
