@@ -34,7 +34,7 @@ node src\cli.ts update    :: 恢复纯净 → 放行官方更新 → 自动重�
   <img src="./assets/readme/workflow.svg" width="100%" alt="cdzh update 四阶段：恢复纯净 → 放行官方更新 → 重打补丁 → 体检全绿，失败自动回滚">
 </p>
 
-日常还有三道保险：`doctor` 一键体检（含 autopilot 任务路径检查，仓库搬过家会提醒重新注册）；`repair` 损坏自愈；`autopilot` 自动处理官方更新（`autopilot install --elevate` 注册，`autopilot status` 查看，日志在 `%LOCALAPPDATA%\claude-zh-guard\autopilot.log`）。
+日常还有三道保险：`doctor` 一键体检（含 autopilot 任务路径检查，仓库搬过家会提醒重新注册）；`repair` 损坏自愈；`autopilot` 自动处理官方更新（`autopilot install --elevate` 注册，`autopilot status` 查看，日志在 `%LOCALAPPDATA%\claude-zh-guard\autopilot.log`）。每个版本会保存一份约 570 MB 的纯净备份，版本多了用 `backups prune --keep 3` 只保留最近 3 个（当前版本始终保留），先加 `--dry-run` 可预览。
 
 ## 和原方案比，强在哪
 
@@ -57,16 +57,17 @@ doctor                  只读体检：安装/补丁/哈希/备份/策略 全项
 install                 安装汉化补丁（幂等；自动备份、失败回滚）
 uninstall               卸载补丁，恢复官方纯净状态
 repair                  自愈：损坏→备份恢复；版本变更→重打补丁
-update                  受控官方更新管线
+update                  受控官方更新管线（--direct 绕过内置更新器，直装官方 MSIX）
 autopilot [install|uninstall|status]  自动守护：处理 Store 更新/延迟注册/0 字节并重打补丁
 watch                   守护巡检（--interval 秒数；--no-auto-fix 只提醒）
 watch-task install|uninstall   注册/注销开机守护计划任务
 updates on|off|status   官方自动更新策略（默认保留，off 为可选加固）
+backups status|prune    备份体积 / 只保留最近 N 个版本（--keep N，默认 3，当前版本始终保留）
 dict check|sync         词典覆盖率 / 从上游仓库同步
 launch                  MSIX 激活启动 Claude（启动前自检，损坏自动修复）
 ```
 
-选项：`--lang zh-CN|zh-TW|zh-HK` · `--yes` · `--launch` · `--disable-updates` · `--autopilot` · `--quiet` · `--elevate`
+选项：`--lang zh-CN|zh-TW|zh-HK` · `--yes` · `--launch` · `--direct` · `--keep N` · `--dry-run` · `--disable-updates` · `--autopilot` · `--quiet` · `--elevate`
 </details>
 
 ## 工作原理
@@ -126,6 +127,14 @@ Add-AppxPackage -Path .\Claude-<版本>.msix
 ```
 
 4. 等待 2 分钟让 Autopilot 自动备份并重打补丁，或手动运行 `node src\cli.ts install --yes --elevate`。
+
+以上四步也可以一条命令完成（需要管理员权限来接管新版本包目录）：
+
+```bat
+node src\cli.ts update --direct --elevate
+```
+
+它会查询更新源、下载并校验 sha256 与 Authenticode 签名、退出 Claude、原位安装、备份并重打补丁；已是最新版时直接返回。
 
 ## 已知缺口
 

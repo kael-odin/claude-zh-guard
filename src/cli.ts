@@ -5,6 +5,7 @@ import { detectInstall, toolDataDir } from './detect.ts';
 import { doctor } from './doctor.ts';
 import { install, LANGS, launch, uninstall, type Lang } from './patch.ts';
 import { autopilotTaskStatus, installAutopilotTask, runAutopilot, uninstallAutopilotTask } from './autopilot.ts';
+import { backupsStatus, pruneBackups } from './backups.ts';
 import { getUpdatePolicyState, setUpdatesDisabled } from './policy.ts';
 import { controlledUpdate, repair } from './update.ts';
 import { watch, installWatchTask } from './guard.ts';
@@ -21,10 +22,12 @@ const HELP = `claude-zh-guard — 打不坏的 Claude Desktop 汉化管理器
   uninstall             卸载补丁，恢复官方纯净状态
   repair                自愈：asar 损坏→备份恢复；版本变更→重打补丁
   update                受控官方更新：恢复纯净→放行更新→自动重打补丁
+                        加 --direct 则绕过内置更新器，直接从官方更新源下载 MSIX 安装
   autopilot [install|uninstall|status]  自动守护：Store 更新后自动注册新版并汉化
   watch                 守护巡检（默认 60s；--auto-fix 自动自愈）
   watch-task install|uninstall   注册/注销开机守护计划任务
   updates on|off|status 官方自动更新策略（默认保留；off 为可选加固）
+  backups status|prune  备份管理：查看体积 / 只保留最近 N 个版本（默认 3）
   dict check|sync       词典覆盖率检查 / 从上游仓库同步词典
   launch                MSIX 激活启动 Claude（损坏自动修复）
 
@@ -32,6 +35,9 @@ const HELP = `claude-zh-guard — 打不坏的 Claude Desktop 汉化管理器
   --lang zh-CN|zh-TW|zh-HK   界面语言（默认 zh-CN）
   --yes                      自动确认（含关闭运行中的 Claude）
   --launch                   install 完成后自动启动 Claude
+  --direct                   update 直装：从官方更新源下载并安装 MSIX（内置更新器失败时用）
+  --keep <个数>              backups prune 保留的版本数（默认 3，含当前版本）
+  --dry-run                  backups prune 只预览，不删除
   --disable-updates          安装时禁用官方自动更新（可选；默认保留）
   --autopilot                install 完成后注册 Autopilot 自动守护任务（需 --elevate）
   --interval <秒>            watch 巡检间隔（默认 60）
@@ -47,6 +53,9 @@ interface Args {
   lang: Lang;
   yes: boolean;
   launchFlag: boolean;
+  direct: boolean;
+  keep: number;
+  dryRun: boolean;
   disableUpdates: boolean;
   interval: number;
   autoFix: boolean;
@@ -62,6 +71,9 @@ function parseArgs(argv: string[]): Args {
     lang: 'zh-CN',
     yes: false,
     launchFlag: false,
+    direct: false,
+    keep: 3,
+    dryRun: false,
     disableUpdates: false,
     interval: 60,
     autoFix: true,
@@ -84,6 +96,15 @@ function parseArgs(argv: string[]): Args {
         break;
       case '--launch':
         args.launchFlag = true;
+        break;
+      case '--direct':
+        args.direct = true;
+        break;
+      case '--keep':
+        args.keep = Number(rest[++i] ?? 3);
+        break;
+      case '--dry-run':
+        args.dryRun = true;
         break;
       case '--disable-updates':
         args.disableUpdates = true;
@@ -225,7 +246,7 @@ async function main(): Promise<void> {
         return;
       case 'update':
         if (args.elevate) elevateSelf(args);
-        await controlledUpdate({ lang: args.lang });
+        await controlledUpdate({ lang: args.lang, direct: args.direct });
         return;
       case 'autopilot': {
         const sub = args.positional[0] ?? 'run';
@@ -276,6 +297,13 @@ async function main(): Promise<void> {
         } else {
           throw new Error('用法: updates on|off|status');
         }
+        return;
+      }
+      case 'backups': {
+        const sub = args.positional[0] ?? 'status';
+        if (sub === 'status') backupsStatus();
+        else if (sub === 'prune') pruneBackups({ keep: args.keep, dryRun: args.dryRun });
+        else throw new Error('用法: backups status|prune [--keep N] [--dry-run]');
         return;
       }
       case 'dict': {

@@ -9,7 +9,7 @@
     "cdzh": "bin/cdzh.js"
   },
   "scripts": {
-    "test": "node --test tests/asar.test.ts",
+    "test": "node --test tests/asar.test.ts tests/update.test.ts tests/backups.test.ts",
     "typecheck": "tsc --noEmit",
     "cdzh": "node src/cli.ts"
   },
